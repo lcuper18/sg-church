@@ -6,7 +6,7 @@ from django import forms
 from django.db import transaction
 from django.utils.functional import cached_property
 
-from .models import Family, FollowUp, Member, User
+from .models import Family, FollowUp, Member, Tag, User
 
 
 class FamilyForm(forms.ModelForm):
@@ -146,3 +146,24 @@ class FollowUpForm(forms.ModelForm):
         self.fields["assigned_to"].required = False
         if self.instance.pk:
             self.fields["done"].initial = self.instance.status == "done"
+
+
+class TagForm(forms.ModelForm):
+    """A tag; its name is unique within the church (so a duplicate is a form error, not a crash)."""
+
+    class Meta:
+        model = Tag
+        fields = ["name", "color"]
+
+    def __init__(self, *args, tenant=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.tenant = tenant
+
+    def clean_name(self):
+        name = (self.cleaned_data["name"] or "").strip()
+        taken = Tag.objects.filter(tenant=self.tenant, name__iexact=name)
+        if self.instance.pk:
+            taken = taken.exclude(pk=self.instance.pk)
+        if self.tenant is not None and taken.exists():
+            raise forms.ValidationError("Ya existe una etiqueta con ese nombre.")
+        return name

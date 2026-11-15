@@ -264,3 +264,63 @@ class TestFinanceAPIPermissions:
             status.HTTP_201_CREATED,
             status.HTTP_200_OK,
         ]
+
+
+@pytest.mark.integration
+@pytest.mark.django_db
+class TestCampaignTotals:
+    """/api/v1/campaigns/ used to answer 500 as soon as one campaign existed
+    (Campaign.total_raised read a relation that did not exist)."""
+
+    def _campaign(self, tenant, **kwargs):
+        from datetime import date
+
+        from finance.models import Campaign
+
+        return Campaign.objects.create(
+            tenant=tenant, name="Techo nuevo", start_date=date(2026, 1, 1), goal=1000, status="active", **kwargs
+        )
+
+    def test_a_campaign_lists_its_total_and_progress(self, authenticated_api_client, admin_user):
+        from finance.models import Donation
+
+        campaign = self._campaign(admin_user.tenant)
+        for amount, state in ((100, "completed"), (150, "completed"), (999, "pending")):
+            Donation.objects.create(
+                tenant=admin_user.tenant, amount=amount, status=state, fundraising_campaign=campaign
+            )
+        Donation.objects.create(tenant=admin_user.tenant, amount=500, status="completed")  # not part of it
+
+        response = authenticated_api_client.get("/api/v1/campaigns/")
+        assert response.status_code == status.HTTP_200_OK
+        row = response.data["results"][0]
+        assert float(row["total_raised"]) == 250 and row["donation_count"] == 2
+        assert row["progress_percentage"] == 25
+
+        detail = authenticated_api_client.get(f"/api/v1/campaigns/{campaign.pk}/")
+        assert detail.status_code == status.HTTP_200_OK
+
+    def test_a_campaign_without_goal_or_gifts(self, authenticated_api_client, admin_user):
+        from datetime import date
+
+        from finance.models import Campaign
+
+        Campaign.objects.create(tenant=admin_user.tenant, name="Sin meta", start_date=date(2026, 1, 1))
+        row = authenticated_api_client.get("/api/v1/campaigns/").data["results"][0]
+        assert float(row["total_raised"]) == 0 and row["progress_percentage"] == 0
+
+    def test_a_donation_can_only_join_a_campaign_of_its_own_church(self, authenticated_api_client, tenant):
+        foreign = self._campaign(tenant)
+        response = authenticated_api_client.post("/api/v1/donations/", {
+            "amount": "10.00", "currency": "USD", "donation_type": "one_time",
+            "fundraising_campaign": str(foreign.pk),
+        }, format="json")
+        assert response.status_code == status.HTTP_400_BAD_REQUEST and "fundraising_campaign" in response.data
+
+    def test_a_donation_joins_its_own_campaign(self, authenticated_api_client, admin_user):
+        mine = self._campaign(admin_user.tenant)
+        response = authenticated_api_client.post("/api/v1/donations/", {
+            "amount": "10.00", "currency": "USD", "donation_type": "one_time",
+            "fundraising_campaign": str(mine.pk),
+        }, format="json")
+        assert response.status_code == status.HTTP_201_CREATED, response.data

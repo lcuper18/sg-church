@@ -398,6 +398,19 @@ registration_cancel = RegistrationCancelView.as_view()
 # ============================================================
 
 
+def _is_uuid(value):
+    try:
+        uuid.UUID(str(value))
+    except ValueError:
+        return False
+    return True
+
+
+def _chunks(items, size):
+    for start in range(0, len(items), size):
+        yield items[start : start + size]
+
+
 class AttendanceView(ManageMembersRequiredMixin, View):
     """Checklist to mark who attended an event (any member, registered or not)."""
 
@@ -445,12 +458,18 @@ class AttendanceView(ManageMembersRequiredMixin, View):
 
         # Only touch the members that were on screen: a search-filtered list
         # must not un-mark the ones that were hidden.
-        shown = set(
-            Member.objects.filter(
-                tenant=tenant, id__in=request.POST.getlist("shown")
-            ).values_list("id", flat=True)
-        )
-        checked = set(request.POST.getlist("present"))
+        # The sheet sends two compact fields (`shown_ids`, `present_ids`: comma-separated ids)
+        # because one field per member would pass Django's 1000-field limit in a big church;
+        # the per-member `shown` / `present` fields are still understood.
+        def ids(compact, each):
+            values = [v for v in request.POST.get(compact, "").split(",") if v]
+            return values or request.POST.getlist(each)
+
+        shown = set()
+        valid = [v for v in ids("shown_ids", "shown") if _is_uuid(v)]  # junk in the request is ignored
+        for chunk in _chunks(valid, 500):
+            shown |= set(Member.objects.filter(tenant=tenant, id__in=chunk).values_list("id", flat=True))
+        checked = set(ids("present_ids", "present"))
         present = {member_id for member_id in shown if str(member_id) in checked}
 
         existing = set(event.attendances.values_list("member_id", flat=True))

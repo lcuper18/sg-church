@@ -54,8 +54,10 @@
         </div>
     </div>
 
-    <form method="post">
+    <form method="post" id="attendance-form">
         {% csrf_token %}
+        <input type="hidden" name="shown_ids" id="shown_ids">
+        <input type="hidden" name="present_ids" id="present_ids">
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <h5 class="mb-0"><span id="present-count">0</span> presentes de {{ members|length }} <small class="text-muted fw-normal" id="visible-note"></small></h5>
@@ -171,6 +173,22 @@
             update();
         });
         box(r).addEventListener('change', update);
+    });
+    // One compact field per list instead of one field per member: Django refuses a form with
+    // more than 1000 fields, which a big church's roster would exceed.
+    document.getElementById('attendance-form').addEventListener('submit', function () {
+        var shown = [], present = [];
+        rows.forEach(function (r) {
+            var b = box(r);
+            shown.push(b.value);
+            if (b.checked) present.push(b.value);
+        });
+        document.getElementById('shown_ids').value = shown.join(',');
+        document.getElementById('present_ids').value = present.join(',');
+        rows.forEach(function (r) {
+            r.querySelector('input[name=shown]').removeAttribute('name');
+            box(r).removeAttribute('name');
+        });
     });
     document.getElementById('check-all').addEventListener('click', function () {
         visible().forEach(function (r) { if (!box(r).disabled) box(r).checked = true; });

@@ -11,6 +11,14 @@ Nothing tagged as a release yet — all work so far lives on `main`. This
 section reflects real history (from `git log`), not a plan.
 
 #### Security
+- Review fixes (phase 2): the attendance sheet saves in churches with more than 1000 members (two compact fields
+  instead of one per person); duplicate tag / course-block names are form errors, not server errors;
+  `/api/v1/campaigns/` no longer fails (donations can now join a fundraising campaign through
+  `fundraising_campaign`); containers run as an unprivileged user (volumes are re-owned at start), the image has
+  no compiler and a `.dockerignore` (no `.env`/git/tests baked in), logs rotate, web has a healthcheck; expired
+  sessions are cleared daily; the single-church install no longer creates a church without an admin, generates
+  and prints a password once if none is given, never crash-loops on bad values, and runs its own scheduler
+  (backup, reminders, trash purge); `seed_demo_data` refuses churches that hold real members
 - Review fixes (phase 1):
   - **API:** every related id in a request (family, tags, member, event, course, instructor, block...) must
     belong to the caller's own church; before, a record of another church could be linked to yours. An

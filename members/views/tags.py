@@ -5,6 +5,7 @@ from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from core.mixins import ManageMembersRequiredMixin
 
+from ..forms import TagForm
 from ..models import Tag
 
 
@@ -31,7 +32,12 @@ class TagCreateView(ManageMembersRequiredMixin, CreateView):
 
     model = Tag
     template_name = "tags/form.html"
-    fields = ["name", "color"]
+    form_class = TagForm
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["tenant"] = getattr(self.request.user, "tenant", None)
+        return kwargs
 
     def form_valid(self, form):
         tenant = getattr(self.request.user, "tenant", None)
@@ -51,7 +57,12 @@ class TagUpdateView(ManageMembersRequiredMixin, UpdateView):
 
     model = Tag
     template_name = "tags/form.html"
-    fields = ["name", "color"]
+    form_class = TagForm
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["tenant"] = getattr(self.request.user, "tenant", None)
+        return kwargs
 
     def get_queryset(self):
         tenant = getattr(self.request.user, "tenant", None)

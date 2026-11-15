@@ -103,10 +103,15 @@ class Command(BaseCommand):
         parser.add_argument("--members", type=int, default=520)
         parser.add_argument("--seed", type=int, default=2026)
         parser.add_argument("--force", action="store_true", help="Seed even if already seeded")
+        parser.add_argument(
+            "--allow-real-data", action="store_true",
+            help="Run on a church that has real (non-demo) members. DANGEROUS: some steps rewrite events and registrations.",
+        )
 
     def handle(self, *args, **opts):
         self.rng = random.Random(opts["seed"])
         tenant = self._get_tenant(opts["tenant"])
+        self._guard(tenant, opts["allow_real_data"])
 
         already = Member.objects.filter(
             tenant=tenant, email__endswith=f"@{DEMO_DOMAIN}"
@@ -237,6 +242,21 @@ class Command(BaseCommand):
         tenant.settings = {**tenant.settings, "demo_series": True}
         tenant.save(update_fields=["settings"])
         return len(events)
+
+    def _guard(self, tenant, allow_real_data):
+        """Never run on a church that holds real people. A church is "demo" when it is empty or
+        holds only the fake @demo.sgchurch.test members; it is then marked (settings.is_demo)."""
+        if tenant.settings.get("is_demo") or allow_real_data:
+            return
+        real = Member.all_objects.filter(tenant=tenant).exclude(email__endswith=f"@{DEMO_DOMAIN}").count()
+        if real:
+            raise CommandError(
+                f"'{tenant.subdomain}' has {real} member(s) that are not demo data. The demo seeder rewrites "
+                "events and registrations and must not run on a real church. "
+                "(Use --allow-real-data only if you are sure.)"
+            )
+        tenant.settings = {**tenant.settings, "is_demo": True}
+        tenant.save(update_fields=["settings"])
 
     def _get_tenant(self, subdomain):
         if subdomain:

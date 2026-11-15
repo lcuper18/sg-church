@@ -44,6 +44,14 @@ def _alert(subject, body):
 
 
 @shared_task(ignore_result=True)
+def clear_expired_sessions():
+    """Sessions are stored in the database and never deleted by Django on its own."""
+    from django.core.management import call_command
+
+    call_command("clearsessions")
+
+
+@shared_task(ignore_result=True)
 def purge_trash():
     """Remove for good what has sat in the trash longer than TRASH_RETENTION_DAYS."""
     from datetime import timedelta

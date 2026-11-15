@@ -9,6 +9,14 @@
 # .env.example, fill it in, never commit it). DATABASE_PASSWORD is required
 # — there is no default, on purpose.
 
+# Docker keeps every line a container prints, forever, unless told otherwise: on a shared
+# server that fills the disk. Three files of 10 MB per service.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16-alpine
@@ -24,6 +32,7 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+    logging: *logging
     deploy:
       resources:
         limits:
@@ -38,6 +47,7 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+    logging: *logging
     deploy:
       resources:
         limits:
@@ -63,12 +73,19 @@ services:
     # internal network. Publishing it would let anyone skip the proxy and forge X-Forwarded-For.
     expose:
       - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
     deploy:
       resources:
         limits:
@@ -99,6 +116,7 @@ services:
       redis:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
     deploy:
       resources:
         limits:
@@ -123,6 +141,7 @@ services:
       redis:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
     deploy:
       resources:
         limits:

@@ -27,7 +27,11 @@ fi
 # boot; the SaaS/hosted settings don't set this and skip it — churches sign
 # up through the onboarding wizard instead.
 if [ "$DJANGO_SETTINGS_MODULE" = "sg_church.settings.standalone" ]; then
-    python manage.py bootstrap_tenant
+    # Never fatal: a bad value here must not put the container in a restart loop.
+    python manage.py bootstrap_tenant || echo "bootstrap_tenant failed (continuing boot; fix the ADMIN_* / CHURCH_* values)"
+    # No Celery beat in this setup: a small in-process loop runs the nightly backup, the trash purge,
+    # event reminders and session cleanup.
+    python manage.py run_scheduler &
 fi
 
 python manage.py collectstatic --noinput

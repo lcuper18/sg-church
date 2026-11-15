@@ -12,6 +12,7 @@ from django.views import View
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
 from core.pagination import paginate
+from .forms import CourseBlockForm
 from core.mixins import ManageEducationRequiredMixin, ManageMembersRequiredMixin
 from emails import notify
 from members.models import Member, User
@@ -353,7 +354,12 @@ class CourseBlockCreateView(ManageEducationRequiredMixin, CreateView):
 
     model = CourseBlock
     template_name = "education/course_block_form.html"
-    fields = ["name", "description", "is_active"]
+    form_class = CourseBlockForm
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["tenant"] = getattr(self.request.user, "tenant", None)
+        return kwargs
 
     def form_valid(self, form):
         tenant = getattr(self.request.user, "tenant", None)
@@ -373,7 +379,12 @@ class CourseBlockUpdateView(ManageEducationRequiredMixin, UpdateView):
 
     model = CourseBlock
     template_name = "education/course_block_form.html"
-    fields = ["name", "description", "is_active"]
+    form_class = CourseBlockForm
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["tenant"] = getattr(self.request.user, "tenant", None)
+        return kwargs
 
     def get_queryset(self):
         tenant = getattr(self.request.user, "tenant", None)

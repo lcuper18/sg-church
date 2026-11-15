@@ -64,6 +64,11 @@ class Donation(models.Model):
         max_length=20, choices=CAMPAIGN_CHOICES, default="offering"
     )
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    # The fundraising campaign this gift counts towards (optional; `campaign` above is only
+    # the kind of gift: tithe, offering...). Campaign.total_raised adds these up.
+    fundraising_campaign = models.ForeignKey(
+        "Campaign", null=True, blank=True, on_delete=models.SET_NULL, related_name="donations"
+    )
 
     # Payment information
     stripe_payment_intent_id = models.CharField(max_length=64, blank=True)

@@ -192,3 +192,71 @@ class TestEventPagesShowAttendance:
     ):
         html = regular_client_same_tenant.get(f"/events/{past_event.pk}/").content.decode()
         assert "Tomar asistencia" not in html
+
+
+@pytest.mark.django_db
+class TestBigChurchAttendance:
+    """A roster over 1000 people used to make saving fail: one hidden + one checkbox field per
+    member exceeds Django's 1000-field limit. The sheet now posts two compact fields."""
+
+    def _big_roster(self, admin_user, count=1200):
+        Member.objects.bulk_create(
+            [Member(tenant=admin_user.tenant, first_name=f"N{i:04d}", last_name="Grande") for i in range(count)]
+        )
+        return list(Member.objects.filter(tenant=admin_user.tenant).order_by("first_name"))
+
+    def test_compact_fields_save_a_1200_member_sheet(self, authenticated_client, admin_user, past_event):
+        members = self._big_roster(admin_user)
+        shown = ",".join(str(m.pk) for m in members)
+        present = ",".join(str(m.pk) for m in members[:300])
+        response = authenticated_client.post(
+            f"/events/{past_event.pk}/attendance/",
+            {"shown_ids": shown, "present_ids": present, "guest_count": "7"},
+        )
+        assert response.status_code == 302
+        assert past_event.attendances.count() == 300
+        past_event.refresh_from_db()
+        assert past_event.guest_count == 7
+
+    def test_unchecking_through_the_compact_fields(self, authenticated_client, admin_user, past_event):
+        members = self._big_roster(admin_user, 50)
+        EventAttendance.objects.bulk_create(
+            [EventAttendance(tenant=admin_user.tenant, member=m, event=past_event) for m in members[:10]]
+        )
+        shown = ",".join(str(m.pk) for m in members)
+        authenticated_client.post(
+            f"/events/{past_event.pk}/attendance/",
+            {"shown_ids": shown, "present_ids": str(members[0].pk)},
+        )
+        assert set(past_event.attendances.values_list("member_id", flat=True)) == {members[0].pk}
+
+    def test_a_filtered_sheet_only_touches_the_people_it_showed(self, authenticated_client, admin_user, past_event):
+        members = self._big_roster(admin_user, 5)
+        EventAttendance.objects.create(tenant=admin_user.tenant, member=members[4], event=past_event)
+        authenticated_client.post(
+            f"/events/{past_event.pk}/attendance/",
+            {"shown_ids": f"{members[0].pk},{members[1].pk}", "present_ids": str(members[0].pk)},
+        )
+        assert set(past_event.attendances.values_list("member_id", flat=True)) == {members[0].pk, members[4].pk}
+
+    def test_people_of_another_church_and_junk_ids_are_ignored(self, authenticated_client, admin_user, past_event):
+        from tenants.models import Tenant
+
+        stranger = Member.objects.create(
+            tenant=Tenant.objects.create(name="Otra", subdomain="otra-att"), first_name="Ajeno", last_name="X"
+        )
+        mine = _members(admin_user, 1)[0]
+        response = authenticated_client.post(
+            f"/events/{past_event.pk}/attendance/",
+            {"shown_ids": f"{mine.pk},{stranger.pk},not-an-id", "present_ids": f"{mine.pk},{stranger.pk}"},
+        )
+        assert response.status_code == 302
+        assert set(past_event.attendances.values_list("member_id", flat=True)) == {mine.pk}
+
+    def test_the_old_per_member_fields_still_work(self, authenticated_client, admin_user, past_event):
+        a, b, _ = _members(admin_user)
+        authenticated_client.post(
+            f"/events/{past_event.pk}/attendance/",
+            {"shown": [str(a.pk), str(b.pk)], "present": [str(a.pk)]},
+        )
+        assert set(past_event.attendances.values_list("member_id", flat=True)) == {a.pk}

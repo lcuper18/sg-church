@@ -266,6 +266,10 @@ CELERY_BEAT_SCHEDULE["event-reminders"] = {
     "task": "events.tasks.send_event_reminders",
     "schedule": crontab(minute="*/5"),
 }
+CELERY_BEAT_SCHEDULE["clear-sessions"] = {
+    "task": "core.tasks.clear_expired_sessions",
+    "schedule": crontab(hour=4, minute=15),
+}
 CELERY_BEAT_SCHEDULE["purge-trash"] = {
     "task": "core.tasks.purge_trash",
     "schedule": crontab(hour=3, minute=30),
