@@ -12,6 +12,7 @@ import uuid
 from django.utils.functional import cached_property
 
 from core.softdelete import SoftDeleteModel
+from core.uploads import church_logo_path
 from core.validators import FileSizeValidator
 
 
@@ -152,7 +153,7 @@ class Tenant(models.Model):
     city = models.CharField(max_length=100, blank=True)
     state = models.CharField(max_length=100, blank=True, null=True)
     logo = models.ImageField(
-        upload_to="church_logos/",
+        upload_to=church_logo_path,
         null=True,
         blank=True,
         validators=[

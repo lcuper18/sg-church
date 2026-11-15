@@ -3,6 +3,7 @@ URL configuration for SG Church project.
 """
 
 from django.contrib import admin
+from django.contrib.auth.decorators import login_required
 from django.urls import include, path, re_path
 from django.conf import settings
 from django.conf.urls.static import static
@@ -20,6 +21,11 @@ from allauth.account.views import (
     SignupView,
 )
 
+
+# The Django admin's own login form knows nothing about two-step verification or the
+# attempt limits: anonymous visitors are sent to the normal sign-in first (allauth, with
+# both), and only then reach the admin.
+admin.site.login = login_required(admin.site.login)
 
 # Override allauth URLs to use custom templates
 # Include both old names (account_*) for allauth compatibility and new names
@@ -100,7 +106,7 @@ allauth_url_patterns = [
 
 urlpatterns = [
     # Admin
-    path("admin/", admin.site.urls),
+    path(settings.ADMIN_URL, admin.site.urls),
     # Health check
     path("health/", health_check, name="health_check"),
     # Allauth (authentication) - custom templates
@@ -150,7 +156,14 @@ urlpatterns = [
     path("events/", include("events.urls")),
 ]
 
-# Serve media files in development
+# Uploaded files go through a view that checks who may open them (core/media.py).
+urlpatterns += [
+    re_path(
+        rf"^{settings.MEDIA_URL.lstrip('/')}(?P<name>.+)$",
+        lambda request, name: __import__("core.media", fromlist=["serve_media"]).serve_media(request, name),
+        name="media",
+    ),
+]
+
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

@@ -32,7 +32,8 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 # Static files
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+STORAGES["staticfiles"] = {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"}
+WHITENOISE_MANIFEST_STRICT = False  # a missing file is a 404, not a 500 on every page that links it
 
 # Several workers serve the site, so the login-attempt counters must live in a cache they
 # all share (the default is per-process memory, which would multiply every limit by the
@@ -77,8 +78,3 @@ if os.environ.get("SENTRY_DSN"):
         send_default_pii=False,
     )
 
-    LOGGING["handlers"]["sentry"] = {
-        "level": "ERROR",
-        "class": "sentry_sdk.django.SentryHandler",
-    }
-    LOGGING["loggers"]["django"]["handlers"].append("sentry")

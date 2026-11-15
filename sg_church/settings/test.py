@@ -91,6 +91,5 @@ REST_FRAMEWORK = {
 MEDIA_ROOT = "/tmp/test_media"
 
 # File storage
-DEFAULT_FILE_STORAGE = "django.core.files.storage.FileSystemStorage"
 MEDIA_URL = "/media/"
 

@@ -7,7 +7,7 @@ class CoreConfig(AppConfig):
     verbose_name = "Core"
 
     def ready(self):
-        from core import audit
+        from core import audit, checks  # noqa: F401  (registers the system checks)
         from education.models import Course, CourseBlock, Enrollment
         from events.models import Event, EventAnnouncement, EventSeries
         from finance.models import Donation, Expense

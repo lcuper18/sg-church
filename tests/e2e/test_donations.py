@@ -29,6 +29,10 @@ class TestDonations:
     def test_donate_form_submission(self, page, live_server_url, tenant):
         """Test filling and submitting the donation form."""
         page.goto(f"{live_server_url}/donate/?church={tenant.subdomain}")
+        if page.locator("#amount").count() == 0:
+            # No Stripe keys on this server: the page says so instead of offering a form that fails.
+            assert "no están disponibles" in page.content()
+            return
 
         # Fill donation form (hand-written template, plain field ids - not
         # Django's auto-generated "id_<field>")

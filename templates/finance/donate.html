@@ -11,6 +11,10 @@
             <div class="alert alert-danger">
                 {{ error }}
             </div>
+            {% elif not online_enabled %}
+            <div class="alert alert-info" role="status">
+                Las donaciones en línea no están disponibles por ahora{% if tenant %} para {{ tenant.name }}{% endif %}. Pregunta en tu iglesia cómo dar.
+            </div>
             {% else %}
             <div class="card border-0 shadow-sm">
                 <div class="card-body">

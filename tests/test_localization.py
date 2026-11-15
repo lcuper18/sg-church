@@ -115,7 +115,9 @@ class TestOnboardingSettings:
     def _prepare(self, client, country):
         session = client.session
         session["onboarding_church"] = {"name": "Iglesia", "country": country}
-        session["onboarding_admin"] = {"email": "a@b.com"}
+        session["onboarding_admin"] = {
+            "email": "a@b.com", "first_name": "A", "last_name": "B", "password_hash": "!unusable",
+        }
         session.save()
 
     def test_preselects_timezone_and_currency_for_the_country(self, client):
@@ -136,7 +138,11 @@ class TestOnboardingSettings:
             reverse("onboarding_settings"),
             {"currency": "CRC", "timezone": "Not/AZone"},
         )
-        assert client.session["onboarding_settings"]["timezone"] == "America/New_York"
+        # Submitting this last step creates the church, with the fallback zone.
+        from tenants.models import Tenant
+
+        tenant = Tenant.objects.get(name="Iglesia")
+        assert tenant.timezone == "America/New_York" and tenant.currency == "CRC"
 
 
 @pytest.mark.django_db

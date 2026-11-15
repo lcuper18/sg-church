@@ -8,6 +8,7 @@ from django.db import models
 import uuid
 
 from core.softdelete import SoftDeleteModel
+from core.uploads import expense_receipt_path
 from core.validators import FileSizeValidator
 
 
@@ -150,7 +151,7 @@ class Expense(SoftDeleteModel):
 
     # Receipt
     receipt = models.FileField(
-        upload_to="expenses/receipts/",
+        upload_to=expense_receipt_path,
         null=True,
         blank=True,
         validators=[

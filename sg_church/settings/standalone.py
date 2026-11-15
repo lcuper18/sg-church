@@ -42,6 +42,7 @@ from .base import *  # noqa: E402,F401,F403
 import dj_database_url  # noqa: E402
 from django.db.backends.signals import connection_created  # noqa: E402
 
+SINGLE_CHURCH_INSTALL = True
 DEBUG = os.environ.get("DEBUG", "False").lower() == "true"
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
 

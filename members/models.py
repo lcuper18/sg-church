@@ -7,12 +7,14 @@ from django.db import models
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.urls import reverse
 import re
+import secrets
 import uuid
 
 from django.core.exceptions import ValidationError
 
 from core.softdelete import SoftDeleteModel, alive_through
 from core.text import fold
+from core.uploads import member_photo_path
 from core.validators import FileSizeValidator
 
 
@@ -23,8 +25,12 @@ class UserManager(BaseUserManager):
         if not email:
             raise ValueError("El email es requerido")
         email = self.normalize_email(email)
-        username = email.split("@")[0]  # Use part of email as username
-        extra_fields.setdefault("username", username)
+        if "username" not in extra_fields:
+            # Part of the e-mail, made unique: two churches can both have a "info@...".
+            base = username = email.split("@")[0]
+            while self.model.objects.filter(username=username).exists():
+                username = f"{base}-{secrets.token_hex(2)}"
+            extra_fields["username"] = username
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
@@ -205,7 +211,7 @@ class Member(SoftDeleteModel):
 
     # Photo
     photo = models.ImageField(
-        upload_to="members/photos/",
+        upload_to=member_photo_path,
         null=True,
         blank=True,
         validators=[

@@ -70,7 +70,6 @@ class ExpenseUpdateView(ManageFinanceRequiredMixin, UpdateView):
         "expense_date",
         "due_date",
         "receipt",
-        "approved_by",
         "notes",
     ]
 
@@ -79,6 +78,15 @@ class ExpenseUpdateView(ManageFinanceRequiredMixin, UpdateView):
         if not tenant:
             return Expense.objects.none()
         return Expense.objects.filter(tenant=tenant)
+
+    def form_valid(self, form):
+        # Whoever moves an expense to approved/paid is recorded as the approver, once.
+        # (It used to be an editable field that the form never showed, so every edit wiped it.)
+        if form.cleaned_data["status"] in ("approved", "paid") and form.instance.approved_by_id is None:
+            form.instance.approved_by = self.request.user
+        elif form.cleaned_data["status"] in ("pending", "rejected"):
+            form.instance.approved_by = None
+        return super().form_valid(form)
 
     def get_success_url(self):
         return reverse("expense_list")

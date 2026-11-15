@@ -4,6 +4,7 @@ Serializers for Events API.
 
 from rest_framework import serializers
 
+from core.api import TenantScopedRelatedMixin
 from events.models import Event, EventAttendance, EventRegistration
 from tenants.models import Site
 
@@ -15,7 +16,7 @@ class SiteSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class EventSerializer(serializers.ModelSerializer):
+class EventSerializer(TenantScopedRelatedMixin, serializers.ModelSerializer):
     registered_count = serializers.ReadOnlyField()
     site_name = serializers.CharField(source="site.name", read_only=True, default=None)
 
@@ -50,14 +51,14 @@ class EventSerializer(serializers.ModelSerializer):
         ]
 
 
-class EventRegistrationSerializer(serializers.ModelSerializer):
+class EventRegistrationSerializer(TenantScopedRelatedMixin, serializers.ModelSerializer):
     class Meta:
         model = EventRegistration
         fields = ["id", "member", "event", "status", "registered_at"]
         read_only_fields = ["status", "registered_at"]
 
 
-class EventAttendanceSerializer(serializers.ModelSerializer):
+class EventAttendanceSerializer(TenantScopedRelatedMixin, serializers.ModelSerializer):
     class Meta:
         model = EventAttendance
         fields = ["id", "member", "event", "checked_in_at"]

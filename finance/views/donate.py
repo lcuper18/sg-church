@@ -1,5 +1,7 @@
 """Public donation page and Stripe checkout."""
 
+import logging
+
 import stripe
 from django.conf import settings
 from django.contrib import messages
@@ -35,6 +37,8 @@ def donate_page(request):
     context = {
         "tenant": tenant,
         "stripe_publishable_key": settings.STRIPE_PUBLISHABLE_KEY,
+        # Online donations exist only where Stripe is configured on the server.
+        "online_enabled": bool(settings.STRIPE_SECRET_KEY),
     }
 
     return render(request, "finance/donate.html", context)
@@ -44,6 +48,10 @@ def create_checkout_session(request):
     """Create Stripe checkout session for donation."""
 
     if request.method != "POST":
+        return redirect("donate_page")
+
+    if not settings.STRIPE_SECRET_KEY:
+        messages.error(request, "Las donaciones en línea no están disponibles por ahora.")
         return redirect("donate_page")
 
     import json
@@ -70,8 +78,10 @@ def create_checkout_session(request):
         messages.error(request, "Monto inválido")
         return redirect("donate_page")
     campaign = request.POST.get("campaign", "offering")
-    donor_name = request.POST.get("donor_name", "")
-    donor_email = request.POST.get("donor_email", "")
+    if campaign not in dict(Donation.CAMPAIGN_CHOICES):
+        campaign = "other"
+    donor_name = request.POST.get("donor_name", "")[:200]
+    donor_email = request.POST.get("donor_email", "")[:254]
     cover_fees = request.POST.get("cover_fees") == "on"
 
     # Sanity bounds before this ever reaches Stripe: guards against typos and
@@ -127,8 +137,10 @@ def create_checkout_session(request):
 
         return redirect(checkout_session.url, code=303)
 
-    except Exception as e:
-        messages.error(request, f"Error al procesar pago: {str(e)}")
+    except Exception:
+        # The provider's own error text is for the logs, not for the donor.
+        logging.getLogger(__name__).exception("Stripe checkout session failed")
+        messages.error(request, "No se pudo iniciar el pago. Inténtalo de nuevo en unos minutos.")
         return redirect("donate_page")
 
 
@@ -154,6 +166,11 @@ def stripe_webhook(request):
 
     if request.method != "POST":
         return HttpResponse(status=405)
+
+    # Without a signing secret anyone could sign a payload themselves (an HMAC keyed with an
+    # empty string): the endpoint simply does not exist until the secret is configured.
+    if not settings.STRIPE_WEBHOOK_SECRET:
+        return HttpResponse(status=404)
 
     stripe.api_key = settings.STRIPE_SECRET_KEY
     payload = request.body
@@ -189,6 +206,11 @@ def handle_checkout_session(session):
     donor_email = metadata.get("donor_email", "")
 
     if not tenant_id:
+        return
+
+    # Stripe retries a webhook until it gets a 200: the same payment must not be recorded twice.
+    payment_intent = session.get("payment_intent") or ""
+    if payment_intent and Donation.objects.filter(stripe_payment_intent_id=payment_intent).exists():
         return
 
     # Find or create member based on email

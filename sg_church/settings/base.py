@@ -292,20 +292,28 @@ EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "SG Church")
 # Absolute site URL for links in e-mails sent outside a request (webhooks).
 SITE_URL = os.environ.get("SITE_URL", "")
 
-# File Storage
-DEFAULT_FILE_STORAGE = os.environ.get(
-    "DEFAULT_FILE_STORAGE", "django.core.files.storage.FileSystemStorage"
-)
-
 # AWS S3 Storage (production)
 AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME", "")
 AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID", "")
 AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY", "")
 AWS_S3_REGION_NAME = os.environ.get("AWS_S3_REGION_NAME", "us-east-1")
 
+# Where uploaded files live. Django 5.1 removed the DEFAULT_FILE_STORAGE / STATICFILES_STORAGE
+# settings: only this STORAGES dict counts. On disk they are served through core/media.py
+# (permission-checked). On S3 the bucket must stay PRIVATE: files are opened with short-lived
+# signed links (no public domain, no public ACL).
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+if os.environ.get("DEFAULT_FILE_STORAGE"):  # explicit override (kept for existing installs)
+    STORAGES["default"]["BACKEND"] = os.environ["DEFAULT_FILE_STORAGE"]
 if AWS_STORAGE_BUCKET_NAME:
-    DEFAULT_FILE_STORAGE = "storages.backends.s3boto3.S3Boto3Storage"
-    AWS_S3_CUSTOM_DOMAIN = f"{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com"
+    STORAGES["default"] = {"BACKEND": "storages.backends.s3.S3Storage"}
+    AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = True
+    AWS_QUERYSTRING_EXPIRE = 3600
+    AWS_S3_FILE_OVERWRITE = False
 
 # Logging
 LOGGING = {
@@ -338,6 +346,19 @@ LOGGING = {
 
 # Multi-tenancy settings
 TENANT_RESOLUTION_STRATEGY = os.environ.get("TENANT_RESOLUTION_STRATEGY", "subdomain")
+
+# Where the Django admin lives. Changing it from the default hides it from scanners; it is
+# also protected by the normal sign-in (with two-step verification), see sg_church/urls.py.
+ADMIN_URL = os.environ.get("ADMIN_URL", "admin/").strip("/") + "/"
+
+# Who may create a church. The onboarding wizard and the sign-up page are public on the
+# hosted service; set ALLOW_PUBLIC_SIGNUP=false to close them (churches are then created by
+# hand or with `manage.py create_tenant`). A single-church (standalone) install only lets the
+# wizard run while there is no church yet. Each address may create at most
+# ONBOARDING_MAX_PER_HOUR churches per hour.
+ALLOW_PUBLIC_SIGNUP = os.environ.get("ALLOW_PUBLIC_SIGNUP", "true").lower() == "true"
+ONBOARDING_MAX_PER_HOUR = int(os.environ.get("ONBOARDING_MAX_PER_HOUR", "5"))
+SINGLE_CHURCH_INSTALL = False
 BASE_DOMAIN = os.environ.get("BASE_DOMAIN", "localhost:8000")
 
 # Mensajes: Bootstrap usa "danger" para errores

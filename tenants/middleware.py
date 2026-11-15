@@ -51,7 +51,7 @@ class TenantMiddleware:
 
     def _should_skip(self, request):
         """Check if request should skip tenant resolution."""
-        skip_prefixes = ("/admin/", "/static/", "/media/", "/onboarding/")
+        skip_prefixes = (f"/{settings.ADMIN_URL}", "/static/", "/media/", "/onboarding/")
         if request.path.startswith(skip_prefixes):
             return True
 

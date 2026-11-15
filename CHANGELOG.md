@@ -11,6 +11,29 @@ Nothing tagged as a release yet — all work so far lives on `main`. This
 section reflects real history (from `git log`), not a plan.
 
 #### Security
+- Review fixes (phase 1):
+  - **API:** every related id in a request (family, tags, member, event, course, instructor, block...) must
+    belong to the caller's own church; before, a record of another church could be linked to yours. An
+    enrollment can no longer be created already "completed" nor re-pointed at another member/course
+  - **Port 8000** is no longer published on the host (hosted compose uses `expose`), so the reverse proxy cannot be
+    skipped (which also defeated the per-address login limit through a forged X-Forwarded-For)
+  - **Creating a church** is POST-only at the last step, limited per internet address per hour
+    (`ONBOARDING_MAX_PER_HOUR`), can be closed (`ALLOW_PUBLIC_SIGNUP=false`, also applies to the allauth sign-up
+    page) and is closed on a single-church install that already has its church; the admin's password is
+    validated with Django's rules and only its hash is kept in the session; messages are in Spanish; duplicate
+    e-mail is compared ignoring case and a duplicate user-name no longer crashes
+  - **Uploads are private:** photos, receipts and logos get random names under the church's id and are served by
+    a permission-checked view (`core/media.py`): photos to staff who manage members, receipts to finance staff,
+    only logos are public. On S3 files are opened with short-lived signed links
+  - **Stripe webhook** answers 404 until `STRIPE_WEBHOOK_SECRET` is set (an empty secret could be forged), repeats
+    of the same payment are ignored, the public donation page says when online donations are not available and
+    never shows Stripe's raw error text
+  - **Forged Host header:** reset, invitation and unsubscribe links use `SITE_URL` when set; `manage.py check`
+    warns when it is not and any host is accepted
+  - **Django admin** requires the normal sign-in first (two-step verification and attempt limits apply);
+    its address can be changed with `ADMIN_URL`
+  - Expenses: the approver is recorded when an expense is approved/paid instead of being an editable (and
+    wiped) field
 - Access recovery without a mail server: church admins can generate a password-reset link for a user (key
   button in Usuarios; the link is shown once, valid 3 days, single use, the admin never sees the new password,
   and it is written to the audit log) and can remove the two-step verification of someone who lost their phone

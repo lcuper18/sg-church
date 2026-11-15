@@ -3,10 +3,12 @@ Serializers for Finance API.
 """
 
 from rest_framework import serializers
+
+from core.api import TenantScopedRelatedMixin
 from finance.models import Donation, Expense, Campaign
 
 
-class DonationSerializer(serializers.ModelSerializer):
+class DonationSerializer(TenantScopedRelatedMixin, serializers.ModelSerializer):
     """
     Serializer for Donation model.
     """
@@ -66,7 +68,7 @@ class DonationSerializer(serializers.ModelSerializer):
         return obj.donor_name
 
 
-class DonationCreateSerializer(serializers.ModelSerializer):
+class DonationCreateSerializer(TenantScopedRelatedMixin, serializers.ModelSerializer):
     """
     Serializer for creating a new Donation.
     """

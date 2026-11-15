@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 
 
 def _site_url(request=None):
+    # SITE_URL wins over the request: the Host header is chosen by whoever sends the request.
+    if getattr(settings, "SITE_URL", ""):
+        return settings.SITE_URL.rstrip("/")
     if request is not None:
         return request.build_absolute_uri("/").rstrip("/")
     return getattr(settings, "SITE_URL", "").rstrip("/")

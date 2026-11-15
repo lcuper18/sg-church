@@ -3,6 +3,8 @@ Serializers for Members API.
 """
 
 from rest_framework import serializers
+
+from core.api import TenantScopedRelatedMixin
 from members.models import Member, Family, Tag
 
 
@@ -57,7 +59,7 @@ class NationalIdMixin:
         return value
 
 
-class MemberSerializer(HomeSiteMixin, NationalIdMixin, PastoralNotesMixin, serializers.ModelSerializer):
+class MemberSerializer(TenantScopedRelatedMixin, HomeSiteMixin, NationalIdMixin, PastoralNotesMixin, serializers.ModelSerializer):
     """
     Serializer for Member model.
     """
@@ -102,7 +104,7 @@ class MemberSerializer(HomeSiteMixin, NationalIdMixin, PastoralNotesMixin, seria
         return obj.family.name if obj.family else None
 
 
-class MemberCreateSerializer(HomeSiteMixin, NationalIdMixin, PastoralNotesMixin, serializers.ModelSerializer):
+class MemberCreateSerializer(TenantScopedRelatedMixin, HomeSiteMixin, NationalIdMixin, PastoralNotesMixin, serializers.ModelSerializer):
     """
     Serializer for creating a new Member.
     """
@@ -134,7 +136,7 @@ class MemberCreateSerializer(HomeSiteMixin, NationalIdMixin, PastoralNotesMixin,
         ]
 
 
-class FamilySerializer(PastoralNotesMixin, serializers.ModelSerializer):
+class FamilySerializer(TenantScopedRelatedMixin, PastoralNotesMixin, serializers.ModelSerializer):
     """
     Serializer for Family model.
     """
