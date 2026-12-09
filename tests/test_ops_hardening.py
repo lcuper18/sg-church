@@ -3,12 +3,14 @@ Operations safety nets: the in-process scheduler, the single-church first boot, 
 guard, and session cleanup.
 """
 
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timedelta
 from io import StringIO
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 import pytest
 from celery.schedules import crontab
+from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
@@ -16,11 +18,9 @@ from core import scheduler
 from members.models import Member, User
 from tenants.models import Tenant
 
-UTC = dt_timezone.utc
-
-
 def at(hour, minute):
-    return datetime(2026, 11, 15, hour, minute, tzinfo=UTC)
+    # crontab hours are read in CELERY_TIMEZONE (celery >= 5.7 converts the time it is given to it).
+    return datetime(2026, 11, 15, hour, minute, tzinfo=ZoneInfo(settings.CELERY_TIMEZONE))
 
 
 class TestScheduler:

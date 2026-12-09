@@ -3,6 +3,9 @@
 #   docker build -f scripts/Dockerfile.test -t sgchurch-test .
 FROM python:3.12-slim
 WORKDIR /app
+# Playwright's bundled Node needs libatomic1, which the slim image lacks.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+ && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt requirements-dev.txt ./
 RUN pip install --no-cache-dir -q -r requirements-dev.txt \
  && playwright install --with-deps chromium
