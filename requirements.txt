@@ -19,7 +19,7 @@ dj-database-url>=2.0,<4.0
 
 # Celery
 celery>=5.3,<6.0
-redis>=5.0,<6.0
+redis>=6.1,<7.0
 
 # Storage (S3-compatible backups and media)
 boto3>=1.34,<2.0
